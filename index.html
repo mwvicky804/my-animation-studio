@@ -1,0 +1,217 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>My Animation Studio</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#0b1020;color:#edf3ff;font-family:Arial,sans-serif}
+header{padding:18px;background:#121a2d;border-bottom:1px solid #283650}
+h2{margin:0;color:#62a7ff}
+main{display:grid;grid-template-columns:300px 1fr;gap:15px;padding:15px}
+.panel{background:#121a2d;border:1px solid #283650;border-radius:12px;padding:16px}
+textarea,input,select{width:100%;padding:11px;margin:7px 0 14px;background:#0b1324;color:white;border:1px solid #385071;border-radius:7px}
+button{background:#2563c9;color:white;border:0;border-radius:7px;padding:11px;cursor:pointer;margin:4px}
+button:hover{background:#3988dc}
+canvas{width:100%;max-width:960px;background:#18233a;border:1px solid #385071;display:block;margin:auto}
+#sceneList button{display:block;width:100%;text-align:left}
+@media(max-width:750px){main{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header>
+<h2>MY ANIMATION STUDIO — 2D BETA</h2>
+</header>
+<main>
+<section class="panel">
+<h3>Animation Creator</h3>
+<label>Your animation prompt</label>
+<textarea id="prompt" rows="7" placeholder="Describe your animation..."></textarea>
+<label>Aspect ratio</label>
+<select id="ratio">
+<option value="16:9">16:9 YouTube</option>
+<option value="9:16">9:16 Shorts</option>
+<option value="1:1">1:1 Square</option>
+</select>
+<label>Duration (seconds)</label>
+<input id="duration" type="number" value="30" min="5" max="300">
+<label>Animation style</label>
+<select id="style">
+<option>Storybook 2D</option>
+<option>Flat vector</option>
+<option>Paper cutout</option>
+<option>Comic book</option>
+</select>
+<label>Reference images</label>
+<input id="images" type="file" accept="image/*" multiple>
+<button onclick="generate()">Build Animation Scenes</button>
+<hr>
+<div id="sceneList"></div>
+</section>
+<section class="panel">
+<h3>Animation Preview</h3>
+<canvas id="stage" width="960" height="540"></canvas>
+<button onclick="play()">▶ Play</button>
+<button onclick="stop()">■ Stop</button>
+<button onclick="exportVideo()">Export Video</button>
+<p id="status">Ready to create.</p>
+</section>
+</main>
+<script>
+const canvas=document.getElementById("stage");
+const ctx=canvas.getContext("2d");
+let scenes=[],time=0,playing=false,frame=null,last=0;
+let duration=30,uploadedImages=[];
+const backgrounds=["#152b4c","#315b58","#59405e","#72513b","#17465c"];
+
+document.getElementById("images").onchange=e=>{
+ uploadedImages=[];
+ [...e.target.files].forEach(file=>{
+  const img=new Image();
+  img.src=URL.createObjectURL(file);
+  uploadedImages.push(img);
+ });
+};
+
+function generate(){
+ const prompt=document.getElementById("prompt").value.trim();
+ if(!prompt){alert("Please enter an animation prompt.");return}
+ duration=Math.max(5,Math.min(300,Number(document.getElementById("duration").value)||30));
+ const ratio=document.getElementById("ratio").value;
+ const [w,h]=ratio.split(":").map(Number);
+ canvas.width=960;
+ canvas.height=Math.round(960*h/w);
+ const sentences=prompt.split(/[.!?]+/).map(s=>s.trim()).filter(Boolean);
+ scenes=Array.from({length:5},(_,i)=>({
+  title:sentences[i]||sentences[0]||"Animation Scene",
+  bg:backgrounds[i],
+  motion:i%3
+ }));
+ time=0;
+ document.getElementById("sceneList").innerHTML="";
+ scenes.forEach((s,i)=>{
+  const b=document.createElement("button");
+  b.textContent=(i+1)+". "+s.title;
+  b.onclick=()=>{time=i*duration/scenes.length;draw()};
+  document.getElementById("sceneList").appendChild(b);
+ });
+ document.getElementById("status").textContent="5 scenes created. Preview your animation.";
+ draw();
+}
+
+function draw(){
+ if(!scenes.length)return;
+ const index=Math.min(scenes.length-1,Math.floor(time/(duration/scenes.length)));
+ const scene=scenes[index];
+ const w=canvas.width,h=canvas.height;
+ ctx.fillStyle=scene.bg;
+ ctx.fillRect(0,0,w,h);
+ // Decorative stars
+ for(let i=0;i<35;i++){
+  ctx.fillStyle="#ffffff66";
+  ctx.beginPath();
+  ctx.arc((i*139)%w,(i*73)%h,2,0,Math.PI*2);
+  ctx.fill();
+ }
+ // Character shadow
+ let bounce=Math.abs(Math.sin(time*5))*12;
+ ctx.fillStyle="#0005";
+ ctx.beginPath();
+ ctx.ellipse(w/2,h*.76,65,15,0,0,Math.PI*2);
+ ctx.fill();
+ // Character body
+ ctx.fillStyle="#4d9be8";
+ ctx.fillRect(w/2-32,h*.47-bounce,64,105);
+ // Head
+ ctx.fillStyle="#f0b98e";
+ ctx.beginPath();
+ ctx.arc(w/2,h*.40-bounce,35,0,Math.PI*2);
+ ctx.fill();
+ // Hair
+ ctx.fillStyle="#302b30";
+ ctx.beginPath();
+ ctx.arc(w/2,h*.39-bounce,35,Math.PI,Math.PI*2);
+ ctx.fill();
+ // Legs
+ ctx.strokeStyle="#182238";
+ ctx.lineWidth=16;
+ ctx.lineCap="round";
+ let movement=Math.sin(time*5)*25;
+ ctx.beginPath();
+ ctx.moveTo(w/2-15,h*.66-bounce);
+ ctx.lineTo(w/2-20+movement,h*.83);
+ ctx.moveTo(w/2+15,h*.66-bounce);
+ ctx.lineTo(w/2+20-movement,h*.83);
+ ctx.stroke();
+ // Uploaded image reference
+ if(uploadedImages[0]?.complete&&uploadedImages[0].naturalWidth){
+  const img=uploadedImages[0];
+  ctx.globalAlpha=.85;
+  ctx.drawImage(img,w*.75,h*.35,w*.18,h*.25);
+  ctx.globalAlpha=1;
+ }
+ ctx.textAlign="center";
+ ctx.fillStyle="white";
+ ctx.font="bold 32px Arial";
+ ctx.fillText(scene.title.slice(0,55),w/2,h*.15,w*.9);
+ ctx.font="18px Arial";
+ ctx.fillText("Scene "+(index+1)+" / "+scenes.length,w/2,h*.94);
+}
+
+function play(){
+ if(!scenes.length){alert("Create scenes first.");return}
+ if(playing){playing=false;cancelAnimationFrame(frame);return}
+ playing=true;last=performance.now();
+ function animate(now){
+  if(!playing)return;
+  time+=(now-last)/1000;last=now;
+  if(time>=duration){time=0;playing=false;draw();return}
+  draw();frame=requestAnimationFrame(animate);
+ }
+ frame=requestAnimationFrame(animate);
+}
+
+function stop(){
+ playing=false;
+ cancelAnimationFrame(frame);
+ time=0;draw();
+}
+
+function exportVideo(){
+ if(!scenes.length){alert("Create scenes first.");return}
+ if(!canvas.captureStream||!window.MediaRecorder){
+  alert("Please use the latest Chrome or Edge browser.");
+  return;
+ }
+ const stream=canvas.captureStream(30);
+ const mime=MediaRecorder.isTypeSupported("video/webm;codecs=vp9")?
+ "video/webm;codecs=vp9":"video/webm";
+ const recorder=new MediaRecorder(stream,{mimeType:mime});
+ const chunks=[];
+ recorder.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};
+ recorder.onstop=()=>{
+  const blob=new Blob(chunks,{type:mime});
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement("a");
+  a.href=url;a.download="my-animation.webm";a.click();
+  URL.revokeObjectURL(url);
+  document.getElementById("status").textContent="Video exported.";
+ };
+ recorder.start();
+ const old=playing;
+ stop();
+ let start=performance.now();
+ function render(now){
+  time=Math.min(duration,(now-start)/1000);
+  draw();
+  if(time<duration)requestAnimationFrame(render);
+  else recorder.stop();
+ }
+ requestAnimationFrame(render);
+}
+draw();
+</script>
+</body>
+</html>
